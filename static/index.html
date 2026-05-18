@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIGNAL DECK FUTURES</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #14181d;
+      --panel-2: #1b2128;
+      --border: #262d36;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.05em;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    select, input, textarea, button {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #0b0d10;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      margin-top: 16px;
+      transition: opacity 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.85; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+    pre.signal {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .sources a {
+      display: block;
+      color: var(--accent);
+      font-size: 12px;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+    .disclaimer {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      padding: 12px;
+      background: var(--panel-2);
+      border-left: 3px solid var(--red);
+      border-radius: 4px;
+      margin-top: 20px;
+    }
+    .status { color: var(--muted); font-size: 13px; margin-top: 12px; }
+    .status.error { color: var(--red); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>▸ SIGNAL DECK FUTURES</h1>
+    <p>Paper trading analysis for MES/ES — live data via web search. Educational use only.</p>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="instrument">Instrument</label>
+          <select id="instrument">
+            <option value="MES">MES (Micro E-mini S&amp;P)</option>
+            <option value="ES">ES (E-mini S&amp;P)</option>
+            <option value="NQ">NQ (Nasdaq E-mini)</option>
+            <option value="MNQ">MNQ (Micro Nasdaq)</option>
+            <option value="CL">CL (Crude Oil)</option>
+          </select>
+        </div>
+        <div>
+          <label for="question">Your question / context (optional)</label>
+          <textarea id="question" placeholder="e.g. Run the full 6-step analysis and give me today's signal."></textarea>
+        </div>
+      </div>
+      <button id="run">Run Analysis</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card" id="output-card" style="display:none;">
+      <label>Signal</label>
+      <pre class="signal" id="signal"></pre>
+      <div id="sources-wrap" style="margin-top:16px;display:none;">
+        <label>Sources</label>
+        <div class="sources" id="sources"></div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Risk disclaimer:</strong> SIGNAL DECK FUTURES is for paper trading and educational use only.
+      This is not financial advice. Futures are leveraged instruments — you can lose more than your initial deposit.
+      Never trade real money based solely on AI-generated signals. ~70–90% of retail traders lose money.
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function run() {
+      const instrument = $("instrument").value;
+      const question = $("question").value.trim() ||
+        "Run the full 6-step analysis and give me today's signal.";
+
+      $("run").disabled = true;
+      $("status").className = "status";
+      $("status").textContent = "Pulling live data and running 6-step analysis (15–45s)...";
+      $("output-card").style.display = "none";
+
+      try {
+        const res = await fetch("/api/signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instrument, user_question: question }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || "Request failed");
+        }
+
+        const data = await res.json();
+        $("signal").textContent = data.signal;
+
+        if (data.sources && data.sources.length) {
+          $("sources").innerHTML = data.sources
+            .map((u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
+            .join("");
+          $("sources-wrap").style.display = "block";
+        } else {
+          $("sources-wrap").style.display = "none";
+        }
+
+        $("output-card").style.display = "block";
+        $("status").textContent = `Done. Model: ${data.model}.`;
+      } catch (e) {
+        $("status").className = "status error";
+        $("status").textContent = "Error: " + e.message;
+      } finally {
+        $("run").disabled = false;
+      }
+    }
+
+    $("run").addEventListener("click", run);
+  </script>
+</body>
+</html>
